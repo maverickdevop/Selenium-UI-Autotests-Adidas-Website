@@ -1,0 +1,50 @@
+name: ui-tests
+
+# adidas.fi bot protection blocks cloud CI machines, so live UI tests cannot pass here.
+# On every push CI checks that the project installs and all tests are collected;
+# the live run is manual (and is skipped with a clear reason if the site denies access).
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - name: Compile and collect tests
+        run: |
+          python -m compileall -q config pages tests conftest.py
+          pytest --collect-only -q
+
+  live:
+    if: github.event_name == 'workflow_dispatch'
+    needs: checks
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chrome, firefox]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      # Chrome and Firefox are preinstalled on GitHub runners; Selenium Manager fetches the drivers.
+      - name: Run tests against adidas.fi
+        run: pytest --browser-name=${{ matrix.browser }} --html=reports/report.html --self-contained-html
+      - name: Upload report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: report-${{ matrix.browser }}
+          path: reports/
+          retention-days: 14

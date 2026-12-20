@@ -1,65 +1,76 @@
-from selenium.webdriver import ActionChains
-from selenium.webdriver.support.ui import WebDriverWait
+"""Generic helpers shared by all Page Objects.
+
+Page Objects only find elements and perform actions; they return data, and the tests decide what is correct.
+"""
+from __future__ import annotations
+
+from urllib.parse import urljoin
+
+from selenium.common.exceptions import TimeoutException
+from selenium.webdriver.remote.webdriver import WebDriver
+from selenium.webdriver.remote.webelement import WebElement
 from selenium.webdriver.support import expected_conditions as EC
+from selenium.webdriver.support.ui import WebDriverWait
+
+from config.settings import settings
+
+Locator = tuple[str, str]
 
 
 class BasePage:
-    """ This class is the parent of all pages
-    It contains all generic methods and utilities for all the pages"""
+    path = ""  # page address relative to BASE_URL
 
-    def __init__(self, driver):
-        """ Initial driver method """
+    def __init__(self, driver: WebDriver, timeout: int = settings.timeout):
         self.driver = driver
-        self.wait = WebDriverWait(self.driver, 15)
+        self.timeout = timeout
+        self.wait = WebDriverWait(driver, timeout)
 
-    def open_page(self, url):
-        self.driver.get(url)
-
-    def do_click(self, by_locator):
-        """ Do click method to element """
-        self.wait.until(EC.visibility_of_element_located(by_locator)).click()
+    # --- navigation ---
+    def open(self):
+        self.driver.get(urljoin(settings.base_url, self.path))
         return self
 
-    def do_send_key(self, by_locator, text):
-        """ Do send keys with keyword """
-        self.wait.until(EC.visibility_of_element_located(by_locator)).send_keys(text)
-        return self
+    @property
+    def title(self) -> str:
+        return self.driver.title
 
-    def get_element_text(self, by_locator):
-        """ Get text in element """
-        element = self.wait.until(EC.visibility_of_element_located(by_locator))
-        return element.text, self
+    @property
+    def current_url(self) -> str:
+        return self.driver.current_url
 
-    def check_element_text(self, by_locator, text):
-        """ Get text in element """
-        element = self.wait.until(EC.visibility_of_element_located(by_locator)).text
-        assert text in element, f"Expected text: {text} not located in {element}"
+    # --- finding elements (always with explicit waits, never time.sleep) ---
+    def visible(self, locator: Locator) -> WebElement:
+        return self.wait.until(EC.visibility_of_element_located(locator))
 
-    def get_list_lenght(self, by_locator):
-        elements = self.wait.until(EC.presence_of_all_elements_located(by_locator))
-        return len(elements)
+    def all_visible(self, locator: Locator) -> list[WebElement]:
+        return self.wait.until(EC.visibility_of_all_elements_located(locator))
 
-    def get_list_elements(self, by_locator):
-        return self.wait.until(EC.visibility_of_all_elements_located(by_locator))
+    def all_present(self, locator: Locator) -> list[WebElement]:
+        return self.wait.until(EC.presence_of_all_elements_located(locator))
 
-    def is_visible(self, by_locator):
-        """ Visibility of element on page """
-        self.wait.until(EC.visibility_of_element_located(by_locator))
-        return self
+    def is_visible(self, locator: Locator, timeout: float | None = None) -> bool:
+        """Returns False instead of raising, for checks like 'is the banner shown?'."""
+        try:
+            WebDriverWait(self.driver, timeout or self.timeout).until(
+                EC.visibility_of_element_located(locator))
+            return True
+        except TimeoutException:
+            return False
 
-    def elem_disappeared(self, by_locator):
-        """ Check element is disappeared """
-        self.wait.until(EC.invisibility_of_element(by_locator))
-        return self
+    # --- actions ---
+    def click(self, locator: Locator) -> None:
+        self.wait.until(EC.element_to_be_clickable(locator)).click()
 
-    def assert_title(self, title):
-        """ Get page title """
-        assert title in self.driver.title, f"Page have not expected title: {title}"
+    def type(self, locator: Locator, text: str) -> None:
+        field = self.visible(locator)
+        field.clear()
+        field.send_keys(text)
 
-    def assert_text_in_list_elements(self, by_locator, text_expexted):
-        """ Get list of elements """
-        list_elems = []
-        list_elements = self.wait.until(EC.presence_of_all_elements_located(by_locator))
-        for item in list_elements:
-            list_elems.append(item.text)
-        assert text_expexted in list_elems, f"Expected text: {text_expexted} not contains in list"
+    def text_of(self, locator: Locator) -> str:
+        return self.visible(locator).text.strip()
+
+    def texts_of(self, locator: Locator) -> list[str]:
+        return [element.text.strip() for element in self.all_visible(locator)]
+
+    def wait_until_hidden(self, locator: Locator) -> None:
+        self.wait.until(EC.invisibility_of_element_located(locator))
