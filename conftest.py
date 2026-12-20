@@ -68,3 +68,6 @@ def pytest_runtest_makereport(item, call):
         name = re.sub(r"[^\w-]+", "_", item.nodeid)[-120:]
         driver.save_screenshot(str(REPORTS / f"{name}.png"))
         (REPORTS / f"{name}.html").write_text(driver.page_source, encoding="utf-8")
+        # Shown in the console and the HTML report: often enough to see what the browser really got.
+        body = driver.execute_script("return document.body ? document.body.innerText : ''") or ""
+        report.sections.append(("page at failure", f"URL: {driver.current_url}\nTitle: {driver.title}\n{body[:500]}"))
