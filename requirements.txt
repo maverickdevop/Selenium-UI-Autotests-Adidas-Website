@@ -1,5 +1,4 @@
-pytest
-enum34
-selenium
-python-dotenv
-packaging
+selenium==4.55.0
+pytest==9.1.1
+pytest-html==4.2.0
+python-dotenv==1.2.3
