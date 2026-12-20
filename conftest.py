@@ -45,14 +45,29 @@ def driver(request):
     """A new browser for every test: tests do not share state and can run in any order."""
     headless = settings.headless and not request.config.getoption("--headed")
     driver = _create_driver(request.config.getoption("--browser-name"), headless)
+    driver.set_page_load_timeout(settings.timeout * 3)
     yield driver
     driver.quit()
+
+
+def _open_home(driver) -> HomePage:
+    page = HomePage(driver).open()
+    if page.is_access_denied():
+        # Not a product bug: the site refused this network. Report it clearly instead of 6 timeouts.
+        pytest.skip("adidas.fi bot protection denied access from this network")
+    return page
+
+
+@pytest.fixture
+def fresh_home_page(driver) -> HomePage:
+    """Home page exactly as a first-time visitor sees it (cookie banner included)."""
+    return _open_home(driver)
 
 
 @pytest.fixture
 def home_page(driver) -> HomePage:
     """Home page with the cookie banner already dismissed."""
-    page = HomePage(driver).open()
+    page = _open_home(driver)
     CookieBanner(driver).dismiss_if_shown()
     return page
 

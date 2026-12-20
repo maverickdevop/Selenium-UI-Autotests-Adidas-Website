@@ -3,7 +3,6 @@ import pytest
 
 from config import test_data as data
 from pages.cookie_banner import CookieBanner
-from pages.home_page import HomePage
 
 
 @pytest.mark.smoke
@@ -11,8 +10,7 @@ def test_home_page_has_expected_title(home_page):
     assert data.HOME_TITLE in home_page.title
 
 
-def test_cookie_banner_can_be_accepted(driver):
-    HomePage(driver).open()
+def test_cookie_banner_can_be_accepted(fresh_home_page, driver):
     banner = CookieBanner(driver)
 
     assert banner.is_shown(), "cookie banner is not shown on the first visit"

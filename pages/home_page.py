@@ -14,6 +14,13 @@ class HomePage(BasePage):
     # The "See all" link has no test id; it is the only dropdown link that leads to the search page.
     SEE_ALL_RESULTS = (By.CSS_SELECTOR, "[data-auto-id='search-results-container'] a[href*='/search?q=']")
 
+    # adidas.fi shows this page when its bot protection refuses the visitor (e.g. cloud CI machines).
+    ACCESS_DENIED_TEXT = "UNABLE TO GIVE YOU ACCESS"
+
+    def is_access_denied(self) -> bool:
+        body = self.driver.execute_script("return document.body ? document.body.innerText : ''") or ""
+        return self.ACCESS_DENIED_TEXT in body.upper()
+
     def is_search_input_visible(self) -> bool:
         return self.is_visible(self.SEARCH_INPUT)
 
